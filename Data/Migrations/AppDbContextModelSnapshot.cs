@@ -39,6 +39,13 @@ namespace PortfolioManager.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PriceVolatilityRisk")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("unassessed");
+
                     b.Property<string>("Symbol")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -65,7 +72,10 @@ namespace PortfolioManager.Api.Data.Migrations
                     b.HasIndex("Symbol")
                         .IsUnique();
 
-                    b.ToTable("Assets");
+                    b.ToTable("Assets", t =>
+                        {
+                            t.HasCheckConstraint("CK_Assets_PriceVolatilityRisk", "\"PriceVolatilityRisk\" IN ('very_low','low','medium','high','very_high','unassessed')");
+                        });
                 });
 
             modelBuilder.Entity("PortfolioManager.Api.Models.DerivativeContract", b =>

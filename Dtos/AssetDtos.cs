@@ -5,7 +5,7 @@ using PortfolioManager.Api.Models;
 namespace PortfolioManager.Api.Dtos;
 
 public record AssetDto(int Id, string Symbol, string Identifier, string Name, string Type, DateTime CreatedAt, string? Unit,
-    ContractDto? Contract);
+    ContractDto? Contract, string PriceVolatilityRisk);
 
 /// <summary>
 /// An option's or future's terms; null for other assets. Its prices are per unit of the underlying, so one contract is
@@ -23,7 +23,8 @@ public record AssetRequest(
     [Required, MaxLength(100)] string Symbol,
     [Required, MaxLength(100)] string Identifier,
     [Required, MaxLength(100)] string Name,
-    [MaxLength(50)] string Type);
+    [MaxLength(50)] string Type,
+    [RegularExpression(AssetPriceVolatilityRisk.ValidationPattern)] string? PriceVolatilityRisk = null);
 
 public static class AssetDtoMapping
 {
@@ -33,7 +34,7 @@ public static class AssetDtoMapping
         a.Contract == null
             ? null
             : new ContractDto(a.Contract.Kind, a.Contract.StrikePrice, a.Contract.ExpiryDate, a.Contract.ContractSize,
-                a.Contract.UnderlyingAssetId, a.Contract.UnderlyingSymbol));
+                a.Contract.UnderlyingAssetId, a.Contract.UnderlyingSymbol), a.PriceVolatilityRisk);
 
     /// <summary>For an asset in memory; its contract must be loaded.</summary>
     public static readonly Func<Asset, AssetDto> ToDto = Projection.Compile();

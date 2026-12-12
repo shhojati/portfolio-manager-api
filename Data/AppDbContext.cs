@@ -20,6 +20,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     /// </summary>
     public bool BroadcastChanges { get; set; } = true;
 
+    private void ClassifyNewAssets()
+    {
+        foreach (var entry in ChangeTracker.Entries<Asset>().Where(e => e.State == EntityState.Added))
+            if (string.IsNullOrEmpty(entry.Entity.PriceVolatilityRisk))
+                entry.Entity.PriceVolatilityRisk = AssetPriceVolatilityRisk.Classify(entry.Entity);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        ClassifyNewAssets();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        ClassifyNewAssets();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
     // SQLite has no timezone-aware type, so store every DateTime as UTC and
     // mark it as UTC when reading it back.
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -39,6 +58,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(a => a.Identifier).HasMaxLength(100).IsRequired();
             e.Property(a => a.Name).HasMaxLength(100).IsRequired();
             e.Property(a => a.Type).HasMaxLength(50);
+            e.Property(a => a.PriceVolatilityRisk).HasMaxLength(20).IsRequired()
+                .HasDefaultValue(AssetPriceVolatilityRisk.Unassessed);
+            e.ToTable(t => t.HasCheckConstraint("CK_Assets_PriceVolatilityRisk",
+                "\"PriceVolatilityRisk\" IN ('very_low','low','medium','high','very_high','unassessed')"));
             e.Property(a => a.TsetmcInsCode).HasMaxLength(30);
             e.Property(a => a.Unit).HasMaxLength(20);
             e.HasIndex(a => a.Symbol).IsUnique();

@@ -82,6 +82,20 @@ public sealed partial class FipiranPriceSyncService(
         }
 
         var allAssets = await db.Assets.ToListAsync(ct);
+        var fundRiskByCode = items.Where(i => !string.IsNullOrWhiteSpace(i.RegNo))
+            .DistinctBy(i => Code(i.RegNo!))
+            .ToDictionary(i => Code(i.RegNo!), i => AssetPriceVolatilityRisk.FromFundType(i.FundType));
+        foreach (var existing in allAssets.Where(a => a.Type == FundType))
+            if (fundRiskByCode.TryGetValue(existing.Identifier, out var risk) &&
+                (risk == "low" || existing.PriceVolatilityRisk == AssetPriceVolatilityRisk.Unassessed))
+                existing.PriceVolatilityRisk = risk;
+        var etfRisks = items.Where(i => !string.IsNullOrWhiteSpace(i.InsCode))
+            .DistinctBy(i => i.InsCode!)
+            .ToDictionary(i => i.InsCode!, i => AssetPriceVolatilityRisk.FromFundType(i.FundType));
+        foreach (var existing in allAssets.Where(a => a.Type == "ETF"))
+            if (existing.TsetmcInsCode is not null && etfRisks.TryGetValue(existing.TsetmcInsCode, out var risk) &&
+                (risk == "low" || existing.PriceVolatilityRisk == AssetPriceVolatilityRisk.Unassessed))
+                existing.PriceVolatilityRisk = risk;
         var imported = allAssets.Where(a => a.Type == FundType)
             .GroupBy(a => a.Identifier)
             .ToDictionary(g => g.Key, g => g.First());
@@ -112,7 +126,8 @@ public sealed partial class FipiranPriceSyncService(
                     continue;
                 }
 
-                asset = new Asset { Symbol = symbol, Identifier = code, Name = name, Type = FundType };
+                asset = new Asset { Symbol = symbol, Identifier = code, Name = name, Type = FundType,
+                    PriceVolatilityRisk = fundRiskByCode.GetValueOrDefault(code, AssetPriceVolatilityRisk.Unassessed) };
                 db.Assets.Add(asset);
                 imported[code] = asset;
                 createdAssets++;

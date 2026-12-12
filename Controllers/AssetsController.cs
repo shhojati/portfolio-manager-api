@@ -125,6 +125,7 @@ public class AssetsController(AppDbContext db) : ControllerBase
             return Conflict($"Asset with identifier '{identifier}' already exists.");
 
         var asset = new Asset { Symbol = symbol, Identifier = identifier, Name = request.Name, Type = request.Type };
+        asset.PriceVolatilityRisk = request.PriceVolatilityRisk ?? AssetPriceVolatilityRisk.Classify(asset);
         db.Assets.Add(asset);
         await db.SaveChangesAsync();
 
@@ -147,10 +148,15 @@ public class AssetsController(AppDbContext db) : ControllerBase
         if (await db.Assets.AnyAsync(a => a.Identifier == identifier && a.Id != id))
             return Conflict($"Asset with identifier '{identifier}' already exists.");
 
+        var classificationChanged = asset.Type != request.Type || asset.Name != request.Name || asset.Identifier != identifier;
         asset.Symbol = symbol;
         asset.Identifier = identifier;
         asset.Name = request.Name;
         asset.Type = request.Type;
+        if (request.PriceVolatilityRisk is not null)
+            asset.PriceVolatilityRisk = request.PriceVolatilityRisk;
+        else if (classificationChanged)
+            asset.PriceVolatilityRisk = AssetPriceVolatilityRisk.Classify(asset);
         await db.SaveChangesAsync();
 
         return NoContent();

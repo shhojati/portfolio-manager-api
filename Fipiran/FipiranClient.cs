@@ -45,4 +45,5 @@ public sealed record FundItem(
     [property: JsonPropertyName("typeOfInvest")] string? TypeOfInvest,
     [property: JsonPropertyName("cancelNav")] decimal? CancelNav,
     [property: JsonPropertyName("issueNav")] decimal? IssueNav,
-    [property: JsonPropertyName("date")] DateTime? Date);
+    [property: JsonPropertyName("date")] DateTime? Date,
+    [property: JsonPropertyName("insCode")] string? InsCode = null);
